@@ -38,9 +38,6 @@ export function calcolaStatisticheStudente(
   const corsoCompletamenteConfigurato = Math.abs(pesoTotaleConfigurato - 100) < EPSILON;
   const completatoAlCento = Math.abs(pesoValutato - 100) < EPSILON;
 
-  const sufficienza = votoAttuale >= 18;
-  const esameSuperato = completatoAlCento && sufficienza;
-
   const haLode = votoAttuale >= 30.5;
 
   let votoNumericoInterno = 0;
@@ -55,6 +52,8 @@ export function calcolaStatisticheStudente(
       votoFormattato = `${votoNumericoInterno}/30`;
     }
   }
+
+  const esameSuperato = completatoAlCento && votoNumericoInterno >= 18;
 
   let votoMassimoPossibile = null;
   let bocciatoMatematicamente = false;

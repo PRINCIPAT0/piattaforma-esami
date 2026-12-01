@@ -7,30 +7,52 @@ export interface AiEvaluationResult {
   errori_rilevati: Array<{ riga: string; descrizione: string }>;
 }
 
-function validaRispostaIA(rawData: any): AiEvaluationResult {
-  let voto = 0;
-  
-  if (typeof rawData.voto_suggerito === "number") {
-    voto = Math.round(rawData.voto_suggerito);
-  } else if (typeof rawData.voto_suggerito === "string") {
-    voto = parseInt(rawData.voto_suggerito, 10);
+export function validaRispostaIA(rawData: unknown): AiEvaluationResult {
+  if (!rawData || typeof rawData !== "object" || Array.isArray(rawData)) {
+    throw new Error("Risposta AI non valida: atteso un oggetto JSON.");
   }
 
-  if (isNaN(voto) || voto < 0) voto = 0;
-  if (voto > 31) voto = 31;
+  const data = rawData as Record<string, unknown>;
 
-  let errori = [];
-  if (Array.isArray(rawData.errori_rilevati)) {
-    errori = rawData.errori_rilevati.map((err: any) => ({
-      riga: err?.riga ? String(err.riga) : "Generico",
-      descrizione: err?.descrizione ? String(err.descrizione) : "Errore non specificato"
-    }));
+  if (
+    typeof data.voto_suggerito !== "number" ||
+    !Number.isInteger(data.voto_suggerito) ||
+    data.voto_suggerito < 0 ||
+    data.voto_suggerito > 31
+  ) {
+    throw new Error("Risposta AI non valida: voto_suggerito deve essere un intero tra 0 e 31.");
+  }
+
+  if (typeof data.osservazioni !== "string") {
+    throw new Error("Risposta AI non valida: osservazioni deve essere una stringa.");
+  }
+
+  if (!Array.isArray(data.errori_rilevati)) {
+    throw new Error("Risposta AI non valida: errori_rilevati deve essere un array.");
+  }
+
+  const erroriValidati: Array<{ riga: string; descrizione: string }> = [];
+
+  for (const err of data.errori_rilevati) {
+    if (!err || typeof err !== "object" || Array.isArray(err)) {
+      throw new Error("Risposta AI non valida: ogni elemento di errori_rilevati deve essere un oggetto.");
+    }
+
+    const item = err as Record<string, unknown>;
+    if (typeof item.riga !== "string" || typeof item.descrizione !== "string") {
+      throw new Error("Risposta AI non valida: riga e descrizione in errori_rilevati devono essere stringhe.");
+    }
+
+    erroriValidati.push({
+      riga: item.riga,
+      descrizione: item.descrizione
+    });
   }
 
   return {
-    voto_suggerito: voto,
-    osservazioni: typeof rawData.osservazioni === "string" ? rawData.osservazioni : "Nessuna osservazione fornita.",
-    errori_rilevati: errori
+    voto_suggerito: data.voto_suggerito,
+    osservazioni: data.osservazioni,
+    errori_rilevati: erroriValidati
   };
 }
 
@@ -106,7 +128,11 @@ export async function valutaElaboratoConGroq(
       temperature: 0.2,
     });
 
-    const rawContent = completion.choices[0]?.message?.content || "{}";
+    const rawContent = completion.choices[0]?.message?.content;
+    if (!rawContent) {
+      throw new Error("Risposta vuota da Groq.");
+    }
+
     const parsedData = JSON.parse(rawContent);
     return validaRispostaIA(parsedData);
     
